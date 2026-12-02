@@ -1,0 +1,110 @@
+rules_version = '2';
+// Firebase konsolu > Firestore Database > Rules sekmesine yapıştır.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // Moderatör: konsolda moderators/{uid} belgesi elle oluşturulur
+    function isMod() { return signedIn() && exists(/databases/$(database)/documents/moderators/$(request.auth.uid)); }
+    function recipeDoc(id) { return get(/databases/$(database)/documents/recipes/$(id)); }
+    function canSeeRecipe(id) {
+      let r = recipeDoc(id).data;
+      return r.visibility == 'public' || (signedIn() && r.authorId == request.auth.uid);
+    }
+
+    // Herkese açık profil (görünen ad)
+    match /users/{uid} {
+      allow read: if true;
+      allow write: if isMe(uid) && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40;
+      // Mutfak verisi (envanter, alışveriş listesi, ayarlar): sadece sahibi
+      match /private/{docId} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    match /moderators/{uid} {
+      allow read: if isMe(uid);
+      allow write: if false;
+    }
+
+    function validRecipe(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.visibility in ['public', 'private']
+        && d.ingredients is list && d.ingredients.size() >= 1 && d.ingredients.size() <= 60
+        && d.steps is list && d.steps.size() >= 1 && d.steps.size() <= 40
+        && d.minutes is number && d.servings is number
+        && d.authorName is string && d.createdAt is number && d.updatedAt is number;
+    }
+
+    function st(d, k) { return d.get('stats', {}).get(k, 0); }
+    function delta(k) { return st(request.resource.data, k) - st(resource.data, k); }
+    function likePath(id) { return /databases/$(database)/documents/likes/$(id + '_' + request.auth.uid); }
+
+    match /recipes/{id} {
+      allow read: if resource.data.visibility == 'public' || (signedIn() && resource.data.authorId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid
+        && validRecipe(request.resource.data) && !('stats' in request.resource.data);
+      // Sahibi içeriği düzenler ama sayaçlara dokunamaz
+      allow update: if signedIn() && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.get('stats', {}) == resource.data.get('stats', {})
+        && validRecipe(request.resource.data);
+      // Herkes sadece sayaçları, en fazla ±1 (beğeni ayrıca beğeni belgesiyle birlikte olmalı)
+      // NOT: yayında bu sayaçlar Cloud Functions'a taşınmalı
+      allow update: if signedIn() && canSeeRecipe(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stats'])
+        && (delta('likeCount') == 0
+            || (delta('likeCount') == 1 && !exists(likePath(id)) && existsAfter(likePath(id)))
+            || (delta('likeCount') == -1 && exists(likePath(id)) && !existsAfter(likePath(id))))
+        && delta('commentCount') >= -1 && delta('commentCount') <= 1
+        && delta('madeCount') >= -1 && delta('madeCount') <= 1
+        && delta('ratingCount') >= 0 && delta('ratingCount') <= 1
+        && delta('ratingSum') >= -4 && delta('ratingSum') <= 5;
+      allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isMod());
+
+      match /comments/{cid} {
+        allow read: if canSeeRecipe(id);
+        allow create: if signedIn() && canSeeRecipe(id) && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+        allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || recipeDoc(id).data.authorId == request.auth.uid || isMod());
+      }
+    }
+
+    // Beğeni: belge kimliği {tarifId}_{uid}; kendi tarifini beğenemez
+    match /likes/{likeId} {
+      allow read: if true;
+      allow create: if signedIn() && likeId == request.resource.data.recipeId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.recipeAuthorId == recipeDoc(request.resource.data.recipeId).data.authorId
+        && request.resource.data.recipeAuthorId != request.auth.uid;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /ratings/{rid} {
+      allow read: if true;
+      allow create, update: if signedIn() && rid == request.resource.data.recipeId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && request.resource.data.recipeAuthorId == recipeDoc(request.resource.data.recipeId).data.authorId
+        && request.resource.data.recipeAuthorId != request.auth.uid;
+    }
+
+    // "Yaptım" fotoğrafları: herkes görür; doğrulama durumunu sadece moderatör değiştirir
+    match /cooks/{cid} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.verification == 'bekliyor'
+        && request.resource.data.photoUrl is string
+        && (!('note' in request.resource.data) || request.resource.data.note.size() <= 300);
+      allow update: if isMod() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verification']);
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isMod());
+    }
+
+    match /reports/{rid} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid && request.resource.data.status == 'acik'
+        && request.resource.data.targetType in ['recipe', 'comment', 'cook'];
+      allow read, update: if isMod();
+    }
+  }
+}

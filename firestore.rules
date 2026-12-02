@@ -1,0 +1,438 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedMod() {
+      return isSignedIn()
+        && request.auth.token.email == 'BartuGund@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isMod() {
+      return isBootstrappedMod()
+        || (isSignedIn() && exists(/databases/$(database)/documents/moderators/$(request.auth.uid)));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && (!('catalogId' in data) || (data.catalogId is string && data.catalogId.size() <= 64))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.grams is number && data.grams > 0 && data.grams <= 1000000
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 30
+        && data.expiryDays is int && data.expiryDays >= 0 && data.expiryDays <= 3650
+        && data.addedAtMillis is int && data.addedAtMillis > 0
+        && (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 64))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 600))
+        && (!('attribution' in data) || (data.attribution is string && data.attribution.size() <= 200))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShoppingItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && (!('catalogId' in data) || (data.catalogId is string && data.catalogId.size() <= 64))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.grams is number && data.grams > 0 && data.grams <= 1000000
+        && data.done is bool
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHistoryEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.eventType in ['cooked', 'added', 'spoiled', 'used']
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && (!('recipeId' in data) || (data.recipeId is string && data.recipeId.size() <= 128))
+        && (!('recipeName' in data) || (data.recipeName is string && data.recipeName.size() <= 120))
+        && data.grams is number && data.grams >= 0 && data.grams <= 1000000
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.showImages is bool
+        && data.preferredTags is list && data.preferredTags.size() <= 20
+        && (data.preferredTags.size() == 0 || data.preferredTags[0] is string)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecipe(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && data.description is string && data.description.size() <= 600
+        && data.minutes is int && data.minutes >= 1 && data.minutes <= 1440
+        && data.servings is int && data.servings >= 1 && data.servings <= 50
+        && data.visibility in ['public', 'private']
+        && data.tags is list && data.tags.size() <= 10
+        && (data.tags.size() == 0 || data.tags[0] is string)
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 60
+        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 40
+        && (data.steps[0] is string)
+        && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 350000))
+        && data.likeCount is int && data.likeCount >= 0
+        && data.commentCount is int && data.commentCount >= 0
+        && data.madeCount is int && data.madeCount >= 0
+        && data.ratingCount is int && data.ratingCount >= 0
+        && data.ratingSum is int && data.ratingSum >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidComment(data) {
+      return data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128
+        && data.recipeAuthorId is string && data.recipeAuthorId.size() >= 1 && data.recipeAuthorId.size() <= 128
+        && data.recipeVisibility in ['public', 'private']
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLike(data) {
+      return data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128
+        && data.recipeAuthorId is string && data.recipeAuthorId.size() >= 1 && data.recipeAuthorId.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRating(data) {
+      return data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128
+        && data.recipeAuthorId is string && data.recipeAuthorId.size() >= 1 && data.recipeAuthorId.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.stars is int && data.stars >= 1 && data.stars <= 5
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCook(data) {
+      return data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128
+        && data.recipeName is string && data.recipeName.size() >= 1 && data.recipeName.size() <= 120
+        && data.recipeAuthorId is string && data.recipeAuthorId.size() >= 1 && data.recipeAuthorId.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 40
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 350000))
+        && data.verification in ['bekliyor', 'onaylandi', 'reddedildi']
+        && (!('aiVerdict' in data) || (data.aiVerdict is string && data.aiVerdict.size() <= 300))
+        && (!('aiConfidence' in data) || (data.aiConfidence is int && data.aiConfidence >= 0 && data.aiConfidence <= 100))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128
+        && data.targetType in ['recipe', 'comment', 'cook']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128))
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300
+        && data.status in ['acik', 'kapali', 'kaldirildi']
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isOwner(userId) && isValidId(userId)
+        && incoming().userId == userId
+        && incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /inventory/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(itemId)
+          && incoming().userId == userId
+          && incoming().keys().hasAll(['userId', 'name', 'icon', 'category', 'grams', 'unitLabel', 'expiryDays', 'addedAtMillis', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'catalogId', 'name', 'icon', 'category', 'grams', 'unitLabel', 'expiryDays', 'addedAtMillis', 'barcode', 'imageUrl', 'attribution', 'createdAt', 'updatedAt'])
+          && isValidInventoryItem(incoming());
+
+        allow update: if isOwner(userId) && isValidId(itemId)
+          && isValidInventoryItem(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['catalogId', 'name', 'icon', 'category', 'grams', 'unitLabel', 'expiryDays', 'addedAtMillis', 'barcode', 'imageUrl', 'attribution', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /shopping/{shopId} {
+        allow get: if isOwner(userId) && isValidId(shopId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(shopId)
+          && incoming().userId == userId
+          && incoming().keys().hasAll(['userId', 'name', 'icon', 'category', 'grams', 'done', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'catalogId', 'name', 'icon', 'category', 'grams', 'done', 'createdAt', 'updatedAt'])
+          && isValidShoppingItem(incoming());
+
+        allow update: if isOwner(userId) && isValidId(shopId)
+          && isValidShoppingItem(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'icon', 'category', 'grams', 'done', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(shopId);
+      }
+
+      match /history/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(eventId)
+          && incoming().userId == userId
+          && incoming().keys().hasAll(['userId', 'eventType', 'itemName', 'category', 'grams', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'eventType', 'itemName', 'category', 'recipeId', 'recipeName', 'grams', 'createdAt'])
+          && isValidHistoryEvent(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && docId == 'settings'
+          && incoming().userId == userId
+          && incoming().keys().hasAll(['userId', 'showImages', 'preferredTags', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'showImages', 'preferredTags', 'createdAt', 'updatedAt'])
+          && isValidUserSettings(incoming());
+
+        allow update: if isOwner(userId) && docId == 'settings'
+          && isValidUserSettings(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['showImages', 'preferredTags', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    match /moderators/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    match /recipes/{recipeId} {
+      allow get: if isSignedIn() && isValidId(recipeId)
+        && (existing().visibility == 'public' || existing().authorId == request.auth.uid || isMod());
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(recipeId)
+        && incoming().authorId == request.auth.uid
+        && incoming().keys().hasAll(['authorId', 'authorName', 'name', 'icon', 'description', 'minutes', 'servings', 'visibility', 'tags', 'ingredients', 'steps', 'likeCount', 'commentCount', 'madeCount', 'ratingCount', 'ratingSum', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['authorId', 'authorName', 'name', 'icon', 'description', 'minutes', 'servings', 'visibility', 'tags', 'ingredients', 'steps', 'photoBase64', 'likeCount', 'commentCount', 'madeCount', 'ratingCount', 'ratingSum', 'createdAt', 'updatedAt'])
+        && isValidRecipe(incoming())
+        && incoming().likeCount == 0
+        && incoming().commentCount == 0
+        && incoming().madeCount == 0
+        && incoming().ratingCount == 0
+        && incoming().ratingSum == 0;
+
+      allow update: if isSignedIn() && isValidId(recipeId)
+        && isValidRecipe(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Tier 1: Owner edits recipe content (stats untouched)
+          (
+            (existing().authorId == request.auth.uid || isMod())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'name', 'icon', 'description', 'minutes', 'servings', 'visibility', 'tags', 'ingredients', 'steps', 'photoBase64', 'updatedAt'])
+          )
+          ||
+          // Tier 2: Signed-in viewer updates engagement counters within bounded deltas
+          (
+            (existing().visibility == 'public' || existing().authorId == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'commentCount', 'madeCount', 'ratingCount', 'ratingSum', 'updatedAt'])
+            && (
+              incoming().likeCount == existing().likeCount
+              || (incoming().likeCount == existing().likeCount + 1
+                  && !exists(/databases/$(database)/documents/likes/$(recipeId + '_' + request.auth.uid))
+                  && existsAfter(/databases/$(database)/documents/likes/$(recipeId + '_' + request.auth.uid)))
+              || (incoming().likeCount == existing().likeCount - 1
+                  && exists(/databases/$(database)/documents/likes/$(recipeId + '_' + request.auth.uid))
+                  && !existsAfter(/databases/$(database)/documents/likes/$(recipeId + '_' + request.auth.uid)))
+            )
+            && incoming().commentCount >= existing().commentCount - 1
+            && incoming().commentCount <= existing().commentCount + 1
+            && incoming().madeCount >= existing().madeCount
+            && incoming().madeCount <= existing().madeCount + 1
+            && incoming().ratingCount >= existing().ratingCount
+            && incoming().ratingCount <= existing().ratingCount + 1
+            && incoming().ratingSum >= existing().ratingSum - 4
+            && incoming().ratingSum <= existing().ratingSum + 5
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(recipeId)
+        && (existing().authorId == request.auth.uid || isMod());
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(commentId)
+          && (existing().recipeVisibility == 'public' || existing().recipeAuthorId == request.auth.uid || existing().authorId == request.auth.uid || isMod());
+        allow list: if isSignedIn()
+          && (existing().recipeVisibility == 'public' || existing().recipeAuthorId == request.auth.uid || existing().authorId == request.auth.uid);
+
+        allow create: if isSignedIn() && isValidId(recipeId) && isValidId(commentId)
+          && incoming().recipeId == recipeId
+          && incoming().authorId == request.auth.uid
+          && incoming().keys().hasAll(['recipeId', 'recipeAuthorId', 'recipeVisibility', 'authorId', 'authorName', 'text', 'createdAt'])
+          && incoming().keys().hasOnly(['recipeId', 'recipeAuthorId', 'recipeVisibility', 'authorId', 'authorName', 'text', 'createdAt'])
+          && isValidComment(incoming())
+          && exists(/databases/$(database)/documents/recipes/$(recipeId))
+          && get(/databases/$(database)/documents/recipes/$(recipeId)).data.visibility == incoming().recipeVisibility
+          && get(/databases/$(database)/documents/recipes/$(recipeId)).data.authorId == incoming().recipeAuthorId
+          && (incoming().recipeVisibility == 'public' || incoming().recipeAuthorId == request.auth.uid);
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(commentId)
+          && (existing().authorId == request.auth.uid || existing().recipeAuthorId == request.auth.uid || isMod());
+      }
+    }
+
+    match /likes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId);
+      allow list: if isSignedIn()
+        && (existing().userId == request.auth.uid || existing().recipeAuthorId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(likeId)
+        && likeId == incoming().recipeId + '_' + request.auth.uid
+        && incoming().userId == request.auth.uid
+        && incoming().recipeAuthorId != request.auth.uid
+        && incoming().keys().hasAll(['recipeId', 'recipeAuthorId', 'userId', 'createdAt'])
+        && incoming().keys().hasOnly(['recipeId', 'recipeAuthorId', 'userId', 'createdAt'])
+        && isValidLike(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && existing().userId == request.auth.uid;
+    }
+
+    match /ratings/{ratingId} {
+      allow get: if isSignedIn() && isValidId(ratingId);
+      allow list: if isSignedIn()
+        && (existing().userId == request.auth.uid || existing().recipeAuthorId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(ratingId)
+        && ratingId == incoming().recipeId + '_' + request.auth.uid
+        && incoming().userId == request.auth.uid
+        && incoming().recipeAuthorId != request.auth.uid
+        && incoming().keys().hasAll(['recipeId', 'recipeAuthorId', 'userId', 'stars', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['recipeId', 'recipeAuthorId', 'userId', 'stars', 'createdAt', 'updatedAt'])
+        && isValidRating(incoming());
+
+      allow update: if isSignedIn() && isValidId(ratingId)
+        && isValidRating(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().recipeId == existing().recipeId
+        && incoming().recipeAuthorId == existing().recipeAuthorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(ratingId) && existing().userId == request.auth.uid;
+    }
+
+    match /cooks/{cookId} {
+      allow get: if isSignedIn() && isValidId(cookId)
+        && (existing().verification in ['bekliyor', 'onaylandi'] || existing().userId == request.auth.uid || isMod());
+      allow list: if isSignedIn()
+        && (existing().verification in ['bekliyor', 'onaylandi'] || existing().userId == request.auth.uid || isBootstrappedMod());
+
+      allow create: if isSignedIn() && isValidId(cookId)
+        && incoming().userId == request.auth.uid
+        && incoming().verification == 'bekliyor'
+        && incoming().keys().hasAll(['recipeId', 'recipeName', 'recipeAuthorId', 'userId', 'userName', 'verification', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['recipeId', 'recipeName', 'recipeAuthorId', 'userId', 'userName', 'note', 'photoBase64', 'verification', 'aiVerdict', 'aiConfidence', 'createdAt', 'updatedAt'])
+        && isValidCook(incoming());
+
+      allow update: if isSignedIn() && isValidId(cookId)
+        && isMod()
+        && isValidCook(incoming())
+        && incoming().userId == existing().userId
+        && incoming().recipeId == existing().recipeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['verification', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(cookId)
+        && (existing().userId == request.auth.uid || isMod());
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId)
+        && (existing().reporterId == request.auth.uid || isMod());
+      allow list: if isSignedIn()
+        && (existing().reporterId == request.auth.uid || isBootstrappedMod());
+
+      allow create: if isSignedIn() && isValidId(reportId)
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'acik'
+        && incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'parentId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && isValidReport(incoming());
+
+      allow update: if isSignedIn() && isValidId(reportId)
+        && isMod()
+        && isValidReport(incoming())
+        && existing().status == 'acik'
+        && incoming().reporterId == existing().reporterId
+        && incoming().targetType == existing().targetType
+        && incoming().targetId == existing().targetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

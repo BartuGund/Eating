@@ -1,0 +1,5 @@
+{
+  "name": "Mutfak",
+  "description": "Ev gıda envanteri, envantere göre tarif önerisi, alışveriş listesi ve tarif paylaşım topluluğu.",
+  "requestFramePermissions": ["camera"]
+}

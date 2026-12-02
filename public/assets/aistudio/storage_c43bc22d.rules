@@ -1,0 +1,15 @@
+rules_version = '2';
+// Firebase konsolu > Storage > Rules sekmesine yapıştır.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // recipe-photos: tarif fotoğrafı, cook-photos: "yaptım" fotoğrafı
+    match /{folder}/{uid}/{file} {
+      allow read: if folder in ['recipe-photos', 'cook-photos'];
+      allow create, update: if folder in ['recipe-photos', 'cook-photos']
+        && request.auth != null && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public chef profile for display name without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Pantry food item stored in grams with shelf-life tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "catalogId": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "category": { "type": "string" },
+        "grams": { "type": "number" },
+        "unitLabel": { "type": "string" },
+        "expiryDays": { "type": "integer" },
+        "addedAtMillis": { "type": "integer" },
+        "barcode": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "attribution": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "name", "icon", "category", "grams", "unitLabel", "expiryDays", "addedAtMillis", "createdAt", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Shopping list entry stored in grams.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "catalogId": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "category": { "type": "string" },
+        "grams": { "type": "number" },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "name", "icon", "category", "grams", "done", "createdAt", "updatedAt"]
+    },
+    "HistoryEvent": {
+      "title": "HistoryEvent",
+      "description": "Kitchen analytics event for cooking, additions, and spoilage.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["cooked", "added", "spoiled", "used"] },
+        "itemName": { "type": "string" },
+        "category": { "type": "string" },
+        "recipeId": { "type": "string" },
+        "recipeName": { "type": "string" },
+        "grams": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "eventType", "itemName", "category", "grams", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User kitchen preferences and taste profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "showImages": { "type": "boolean" },
+        "preferredTags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "showImages", "preferredTags", "createdAt", "updatedAt"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Community or private recipe.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "description": { "type": "string" },
+        "minutes": { "type": "integer" },
+        "servings": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "tags": { "type": "array" },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "photoBase64": { "type": "string" },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "madeCount": { "type": "integer" },
+        "ratingCount": { "type": "integer" },
+        "ratingSum": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "authorId", "authorName", "name", "icon", "description", "minutes", "servings",
+        "visibility", "tags", "ingredients", "steps", "likeCount", "commentCount",
+        "madeCount", "ratingCount", "ratingSum", "createdAt", "updatedAt"
+      ]
+    },
+    "RecipeComment": {
+      "title": "RecipeComment",
+      "description": "Comment on a recipe.",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string" },
+        "recipeAuthorId": { "type": "string" },
+        "recipeVisibility": { "type": "string", "enum": ["public", "private"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipeId", "recipeAuthorId", "recipeVisibility", "authorId", "authorName", "text", "createdAt"]
+    },
+    "RecipeLike": {
+      "title": "RecipeLike",
+      "description": "User like on a recipe.",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string" },
+        "recipeAuthorId": { "type": "string" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipeId", "recipeAuthorId", "userId", "createdAt"]
+    },
+    "RecipeRating": {
+      "title": "RecipeRating",
+      "description": "1-5 star rating on a recipe.",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string" },
+        "recipeAuthorId": { "type": "string" },
+        "userId": { "type": "string" },
+        "stars": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipeId", "recipeAuthorId", "userId", "stars", "createdAt", "updatedAt"]
+    },
+    "CookLog": {
+      "title": "CookLog",
+      "description": "I-made-this photo and AI/moderator verification entry.",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string" },
+        "recipeName": { "type": "string" },
+        "recipeAuthorId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "note": { "type": "string" },
+        "photoBase64": { "type": "string" },
+        "verification": { "type": "string", "enum": ["bekliyor", "onaylandi", "reddedildi"] },
+        "aiVerdict": { "type": "string" },
+        "aiConfidence": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipeId", "recipeName", "recipeAuthorId", "userId", "userName", "verification", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Moderation report for recipe, comment, or cook log.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["recipe", "comment", "cook"] },
+        "targetId": { "type": "string" },
+        "parentId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["acik", "kapali", "kaldirildi"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public display name profile."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "User's private food pantry items."
+    },
+    "/users/{userId}/shopping/{shopId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "User's private shopping list."
+    },
+    "/users/{userId}/history/{eventId}": {
+      "schema": { "$ref": "#/entities/HistoryEvent" },
+      "description": "User's private kitchen analytics log."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User's private settings."
+    },
+    "/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/Recipe" },
+      "description": "Community and private recipes."
+    },
+    "/recipes/{recipeId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/RecipeComment" },
+      "description": "Comments on a recipe."
+    },
+    "/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/RecipeLike" },
+      "description": "Recipe likes keyed by recipeId_userId."
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "#/entities/RecipeRating" },
+      "description": "Recipe ratings keyed by recipeId_userId."
+    },
+    "/cooks/{cookId}": {
+      "schema": { "$ref": "#/entities/CookLog" },
+      "description": "I-made-this cook entries and verification."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Moderation reports."
+    }
+  }
+}

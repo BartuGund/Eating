@@ -1,0 +1,6 @@
+{
+  "name": "Mutfak",
+  "description": "Ev gida envanteri, envantere gore tarif onerisi, yemek carki, alisveris listesi ve topluluk tarif paylasimi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
